@@ -98,7 +98,7 @@ async function renderKanban() {
       const items = leads.filter((lead) => Number(lead.status_id) === Number(status.id));
       const total = items.reduce((sum, lead) => sum + Number(lead.value || 0), 0);
       return `
-        <section class="card flex flex-col p-3" style="width:286px;flex:0 0 286px" data-kanban-column="${status.id}">
+        <section class="card flex flex-col p-3" style="width:286px;flex:0 0 286px" data-kanban-column="${status.id}" data-kanban-drop="${status.id}">
           <header class="flex items-start justify-between gap-2 border-b border-line pb-3">
             <div class="min-w-0">
               <div class="flex items-center gap-2">
@@ -110,7 +110,7 @@ async function renderKanban() {
             </div>
             <span class="rounded-full bg-cream px-2 py-1 text-[11px] font-bold tabular-nums">${items.length}</span>
           </header>
-          <div class="mt-2 flex flex-1 flex-col gap-2" style="min-height:120px" data-kanban-drop="${status.id}">
+          <div class="mt-2 flex flex-1 flex-col gap-2" style="min-height:120px">
             ${items.length === 0 ? '<p class="rounded-xl border border-dashed border-line px-3 py-6 text-center text-[11px] text-muted">Sin leads</p>' : items.map(kanbanCard).join("")}
           </div>
         </section>`;
@@ -121,7 +121,7 @@ async function renderKanban() {
         <p class="text-[11px] text-muted">Arrastra una tarjeta a otra columna para cambiar el estado.</p>
         <p class="text-[11px] font-semibold text-muted">${leads.length} leads · ${money(leads.reduce((sum, lead) => sum + Number(lead.value || 0), 0))}</p>
       </div>
-      <div style="display:flex;gap:12px;align-items:flex-start;overflow-x:auto;padding-bottom:8px;min-width:0">
+      <div style="display:flex;gap:12px;align-items:stretch;overflow-x:auto;padding-bottom:8px;min-width:0">
         ${columns.join("")}
       </div>`;
 
@@ -149,16 +149,24 @@ function wireKanban() {
     });
     card.addEventListener("dragend", () => {
       card.style.opacity = "";
+      kanban.querySelectorAll("[data-kanban-drop]").forEach((drop) => {
+        drop.style.background = "";
+      });
     });
   });
 
   kanban.querySelectorAll("[data-kanban-drop]").forEach((column) => {
     column.addEventListener("dragover", (event) => {
       event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
       column.style.background = "rgba(255,90,54,0.04)";
     });
-    column.addEventListener("dragleave", () => {
-      column.style.background = "";
+    column.addEventListener("dragleave", (event) => {
+      // dragleave también salta al entrar en un hijo; solo se limpia al
+      // abandonar la columna completa.
+      if (!column.contains(event.relatedTarget)) {
+        column.style.background = "";
+      }
     });
     column.addEventListener("drop", async (event) => {
       event.preventDefault();

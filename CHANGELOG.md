@@ -4,6 +4,14 @@ Todas las versiones relevantes de GandiaTech CRM se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el versionado sigue [SemVer](https://semver.org/lang/es/).
 
+## [1.5.1] - 2026-12-02
+
+### Corregido
+
+- En el Kanban de leads ya se puede volver a un estado anterior arrastrando la
+  ficha. La zona de soltar abarca la columna completa, incluidas las columnas
+  vacías y más cortas, y las columnas mantienen la misma altura.
+
 ## [1.5.0] - 2026-12-02
 
 ### Añadido
@@ -246,6 +254,7 @@ Primera versión pública.
 - Purga en cascada de adjuntos al vaciar proyectos y leads de la papelera.
 - Migraciones idempotentes para actualizar instalaciones existentes.
 
+[1.5.1]: https://github.com/GandIATech/gandiatech-crm/releases/tag/v1.5.1
 [1.5.0]: https://github.com/GandIATech/gandiatech-crm/releases/tag/v1.5.0
 [1.4.2]: https://github.com/GandIATech/gandiatech-crm/releases/tag/v1.4.2
 [1.4.1]: https://github.com/GandIATech/gandiatech-crm/releases/tag/v1.4.1
