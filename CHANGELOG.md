@@ -246,6 +246,7 @@ Primera versión pública.
 - Purga en cascada de adjuntos al vaciar proyectos y leads de la papelera.
 - Migraciones idempotentes para actualizar instalaciones existentes.
 
+[1.5.0]: https://github.com/GandIATech/gandiatech-crm/releases/tag/v1.5.0
 [1.4.2]: https://github.com/GandIATech/gandiatech-crm/releases/tag/v1.4.2
 [1.4.1]: https://github.com/GandIATech/gandiatech-crm/releases/tag/v1.4.1
 [1.4.0]: https://github.com/GandIATech/gandiatech-crm/releases/tag/v1.4.0
