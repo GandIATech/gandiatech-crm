@@ -222,6 +222,53 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
     PRIMARY KEY (version)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS quotes (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    number VARCHAR(20) NOT NULL,
+    lead_id INT UNSIGNED NOT NULL,
+    project_type VARCHAR(30) NOT NULL DEFAULT 'consultoria',
+    client_name VARCHAR(190) NULL,
+    client_company VARCHAR(190) NULL,
+    client_tax_id VARCHAR(40) NULL,
+    client_address VARCHAR(255) NULL,
+    client_email VARCHAR(190) NULL,
+    company_name VARCHAR(190) NULL,
+    company_tax_id VARCHAR(40) NULL,
+    company_address VARCHAR(255) NULL,
+    company_phone VARCHAR(60) NULL,
+    company_email VARCHAR(190) NULL,
+    company_website VARCHAR(190) NULL,
+    company_logo VARCHAR(255) NULL,
+    subtotal DOUBLE NOT NULL DEFAULT 0,
+    discount_percent DOUBLE NOT NULL DEFAULT 0,
+    discount_amount DOUBLE NOT NULL DEFAULT 0,
+    vat_rate DOUBLE NOT NULL DEFAULT 21,
+    vat_amount DOUBLE NOT NULL DEFAULT 0,
+    total DOUBLE NOT NULL DEFAULT 0,
+    notes TEXT NULL,
+    created_by INT UNSIGNED NULL,
+    created_at VARCHAR(32) NOT NULL DEFAULT '',
+    updated_at VARCHAR(32) NOT NULL DEFAULT '',
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_quotes_number (number),
+    KEY idx_quotes_lead (lead_id, created_at),
+    CONSTRAINT fk_quotes_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE,
+    CONSTRAINT fk_quotes_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS quote_items (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    quote_id INT UNSIGNED NOT NULL,
+    description VARCHAR(255) NOT NULL,
+    quantity DOUBLE NOT NULL DEFAULT 1,
+    unit_price DOUBLE NOT NULL DEFAULT 0,
+    line_total DOUBLE NOT NULL DEFAULT 0,
+    position INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    KEY idx_quote_items_quote (quote_id, position),
+    CONSTRAINT fk_quote_items_quote FOREIGN KEY (quote_id) REFERENCES quotes(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS settings (
     `key` VARCHAR(100) NOT NULL,
     `value` TEXT NULL,

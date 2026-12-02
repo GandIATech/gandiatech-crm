@@ -118,6 +118,10 @@ try {
             require BASE_PATH . '/src/api/notifications.php';
             handle_notifications($method, $id, $action);
             break;
+        case 'quotes':
+            require BASE_PATH . '/src/api/quotes.php';
+            handle_quotes($method, $id, $action, $user);
+            break;
         case 'settings':
             require BASE_PATH . '/src/api/settings.php';
             handle_settings($method, $segments, $user);

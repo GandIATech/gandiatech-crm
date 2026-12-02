@@ -7,6 +7,40 @@ function handle_settings(string $method, array $segments, array $user): void
     $section = $segments[1] ?? '';
     $sub = $segments[2] ?? '';
 
+    if ($section === 'quotes') {
+        if ($method === 'GET' && $sub === '') {
+            json_response(settings_quotes_payload());
+        }
+        if ($method === 'GET' && $sub === 'logo') {
+            settings_send_quote_logo();
+        }
+        if ($method === 'PATCH' && $sub === '') {
+            $input = json_input();
+            $email = clean_string($input['company_email'] ?? '', 190);
+            if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                throw new HttpError('Revisa los campos marcados.', 422, ['company_email' => 'Introduce un correo válido.']);
+            }
+            Settings::setMany([
+                'quote_company_name' => clean_string($input['company_name'] ?? '', 190),
+                'quote_company_tax_id' => clean_string($input['company_tax_id'] ?? '', 40),
+                'quote_company_address' => clean_string($input['company_address'] ?? '', 255),
+                'quote_company_phone' => clean_string($input['company_phone'] ?? '', 60),
+                'quote_company_email' => $email,
+                'quote_company_website' => clean_string($input['company_website'] ?? '', 190),
+            ]);
+            log_activity('settings', null, 'presupuestos_actualizados', 'ha actualizado los datos de empresa para presupuestos');
+            json_response(settings_quotes_payload());
+        }
+        if ($method === 'POST' && $sub === 'logo') {
+            json_response(settings_upload_quote_logo());
+        }
+        if ($method === 'DELETE' && $sub === 'logo') {
+            settings_remove_quote_logo();
+            json_response(settings_quotes_payload());
+        }
+        throw new HttpError('Ajuste no encontrado.', 404);
+    }
+
     if ($section === 'backup' && $method === 'GET') {
         send_database_backup();
     }
@@ -183,6 +217,84 @@ function send_mysql_backup(): never
     fwrite($out, "SET FOREIGN_KEY_CHECKS=1;\n");
     fclose($out);
     log_activity('settings', null, 'copia_seguridad', 'ha descargado una copia de seguridad de la base de datos');
+    exit;
+}
+
+function settings_quotes_payload(): array
+{
+    return [
+        'company' => quote_company_settings(),
+        'logo_url' => quote_company_settings()['logo'] !== '' ? crm_url('/api/settings/quotes/logo') : '',
+        'next_number' => quote_preview_number(),
+    ];
+}
+
+function quote_logo_dir(): string
+{
+    $dir = BASE_PATH . '/data/uploads/quotes';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+        throw new HttpError('No se pudo preparar la carpeta del logo.', 500);
+    }
+    return $dir;
+}
+
+function settings_upload_quote_logo(): array
+{
+    if (!isset($_FILES['file']) || !is_array($_FILES['file'])) {
+        throw new HttpError('Selecciona una imagen para el logo.', 422, ['file' => 'Selecciona un archivo.']);
+    }
+    $file = $_FILES['file'];
+    if ((int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        throw new HttpError('No se pudo subir el logo.', 422, ['file' => 'Error al subir el archivo.']);
+    }
+    $size = (int) ($file['size'] ?? 0);
+    if ($size <= 0 || $size > 2 * 1024 * 1024) {
+        throw new HttpError('El logo no puede superar 2 MB.', 422, ['file' => 'Máximo 2 MB.']);
+    }
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = (string) $finfo->file((string) ($file['tmp_name'] ?? ''));
+    $extension = match ($mime) {
+        'image/png' => 'png',
+        'image/jpeg' => 'jpg',
+        default => '',
+    };
+    if ($extension === '' || !is_uploaded_file((string) ($file['tmp_name'] ?? ''))) {
+        throw new HttpError('El logo debe ser una imagen PNG o JPG.', 422, ['file' => 'Formato no válido.']);
+    }
+
+    $dir = quote_logo_dir();
+    $stored = 'logo-' . bin2hex(random_bytes(8)) . '.' . $extension;
+    if (!move_uploaded_file((string) $file['tmp_name'], $dir . '/' . $stored)) {
+        throw new HttpError('No se pudo guardar el logo.', 500);
+    }
+
+    // No se borra el logo anterior: los presupuestos ya emitidos guardan una
+    // copia de su ruta y deben poder seguir generando el PDF con su logo.
+    Settings::set('quote_logo_path', 'data/uploads/quotes/' . $stored);
+    log_activity('settings', null, 'logo_presupuesto_actualizado', 'ha actualizado el logo de los presupuestos');
+    return settings_quotes_payload();
+}
+
+function settings_remove_quote_logo(): void
+{
+    // El archivo se conserva para no romper los presupuestos ya emitidos.
+    Settings::set('quote_logo_path', '');
+    log_activity('settings', null, 'logo_presupuesto_eliminado', 'ha eliminado el logo de los presupuestos');
+}
+
+function settings_send_quote_logo(): never
+{
+    $path = quote_logo_absolute((string) Settings::get('quote_logo_path', ''));
+    if ($path === null) {
+        throw new HttpError('Todavía no hay logo configurado.', 404);
+    }
+    $info = @getimagesize($path);
+    $mime = is_array($info) ? (string) ($info['mime'] ?? 'image/png') : 'application/octet-stream';
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . (string) filesize($path));
+    header('Cache-Control: private, max-age=60');
+    header('X-Content-Type-Options: nosniff');
+    readfile($path);
     exit;
 }
 

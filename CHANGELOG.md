@@ -4,6 +4,27 @@ Todas las versiones relevantes de GandiaTech CRM se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el versionado sigue [SemVer](https://semver.org/lang/es/).
 
+## [1.5.0] - 2026-12-02
+
+### Añadido
+
+- Presupuestos vinculados a los leads. Al mover un lead a **Cualificado** desde
+  la tabla, el formulario o el Kanban se abre un formulario con datos fiscales
+  del cliente, servicios, unidades, precios, descuento e IVA. Los importes se
+  calculan automáticamente y el PDF queda disponible desde la ficha del lead.
+- Numeración automática de presupuestos con el formato `2026/001`, incremental
+  por año.
+- Configuración de empresa para presupuestos en **Configuración → Presupuestos**:
+  nombre fiscal, NIF, dirección, contacto y logo PNG/JPG.
+- Tres formatos de PDF diferenciados para consultoría, desarrollo web y
+  mantenimiento.
+
+### Corregido
+
+- El panel de notificaciones de cualquier usuario muestra ahora avisos de las
+  tareas asignadas que vencen hoy o que siguen vencidas. Se generan como máximo
+  una vez al día por tarea.
+
 ## [1.4.2] - 2026-11-26
 
 ### Corregido

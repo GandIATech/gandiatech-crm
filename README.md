@@ -19,7 +19,10 @@ Node.js y sin servicios externos obligatorios.
 - Papelera con restauración y eliminación definitiva.
 - Adjuntos en leads, proyectos y tareas.
 - Roles de administrador, director y comercial, con visibilidad por propietario.
-- Notificaciones internas y por correo SMTP (PHPMailer).
+- Notificaciones internas y por correo SMTP (PHPMailer), con avisos de tareas
+  para hoy y vencidas.
+- Presupuestos vinculados a leads, con numeración automática y PDF por tipo de
+  proyecto (consultoría, desarrollo web y mantenimiento).
 - Importación de contactos desde CSV y exportación de leads, contactos y proyectos.
 - Copias de seguridad de la base de datos.
 - Instalador web que se autodestruye al completar la instalación.

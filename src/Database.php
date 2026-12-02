@@ -142,6 +142,7 @@ final class Database
     {
         $pdo = self::pdo();
         self::migrateLegacyColumns($pdo);
+        self::ensureQuoteTables($pdo);
         self::applyVersionedMigrations($pdo);
     }
 
@@ -214,6 +215,72 @@ final class Database
         );
         $pdo->exec('CREATE INDEX IF NOT EXISTS idx_login_attempts_email ON login_attempts(email, ip, attempted_at)');
         $pdo->exec('CREATE INDEX IF NOT EXISTS idx_login_attempts_ip ON login_attempts(ip, attempted_at)');
+    }
+
+    /**
+     * Crea las tablas de presupuestos en instalaciones anteriores al sistema
+     * de migraciones. SQLite y MySQL necesitan una sintaxis distinta para la
+     * clave primaria, así que no puede resolverse con un único .sql portable.
+     */
+    private static function ensureQuoteTables(PDO $pdo): void
+    {
+        $idColumn = self::$driver === 'mysql' ? 'INT UNSIGNED NOT NULL AUTO_INCREMENT' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+        $text = self::$driver === 'mysql' ? 'VARCHAR(190)' : 'TEXT';
+        $shortText = self::$driver === 'mysql' ? 'VARCHAR(40)' : 'TEXT';
+        $date = self::$driver === 'mysql' ? 'VARCHAR(32)' : 'TEXT';
+        $number = self::$driver === 'mysql' ? 'VARCHAR(20)' : 'TEXT';
+        $engine = self::$driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
+        $fkLead = self::$driver === 'mysql'
+            ? 'CONSTRAINT fk_quotes_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE'
+            : 'FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE';
+        $fkUser = self::$driver === 'mysql'
+            ? 'CONSTRAINT fk_quotes_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL'
+            : 'FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL';
+        // SQLite ya declara la clave primaria en la propia columna.
+        $primary = self::$driver === 'mysql' ? 'PRIMARY KEY (id), ' : '';
+
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS quotes ('
+            . 'id ' . $idColumn . ', '
+            . 'number ' . $number . ' NOT NULL UNIQUE, '
+            . 'lead_id INTEGER NOT NULL, '
+            . 'project_type ' . $shortText . ' NOT NULL DEFAULT \'consultoria\', '
+            . 'client_name ' . $text . ' NULL, client_company ' . $text . ' NULL, '
+            . 'client_tax_id ' . $shortText . ' NULL, client_address ' . $text . ' NULL, client_email ' . $text . ' NULL, '
+            . 'company_name ' . $text . ' NULL, company_tax_id ' . $shortText . ' NULL, '
+            . 'company_address ' . $text . ' NULL, company_phone ' . $text . ' NULL, '
+            . 'company_email ' . $text . ' NULL, company_website ' . $text . ' NULL, '
+            . 'company_logo ' . $text . ' NULL, '
+            . 'subtotal REAL NOT NULL DEFAULT 0, discount_percent REAL NOT NULL DEFAULT 0, '
+            . 'discount_amount REAL NOT NULL DEFAULT 0, vat_rate REAL NOT NULL DEFAULT 21, '
+            . 'vat_amount REAL NOT NULL DEFAULT 0, total REAL NOT NULL DEFAULT 0, '
+            . 'notes TEXT NULL, '
+            . 'created_by INTEGER NULL, created_at ' . $date . ' NOT NULL DEFAULT \'\', '
+            . 'updated_at ' . $date . ' NOT NULL DEFAULT \'\', '
+            . $primary . $fkLead . ', ' . $fkUser . ')'
+            . $engine
+        );
+
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS quote_items ('
+            . 'id ' . $idColumn . ', '
+            . 'quote_id INTEGER NOT NULL, '
+            . 'description ' . $text . ' NOT NULL, '
+            . 'quantity REAL NOT NULL DEFAULT 1, unit_price REAL NOT NULL DEFAULT 0, '
+            . 'line_total REAL NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0, '
+            . $primary
+            . (self::$driver === 'mysql'
+                ? 'CONSTRAINT fk_quote_items_quote FOREIGN KEY (quote_id) REFERENCES quotes(id) ON DELETE CASCADE'
+                : 'FOREIGN KEY (quote_id) REFERENCES quotes(id) ON DELETE CASCADE')
+            . ')'
+            . $engine
+        );
+
+        try {
+            $pdo->exec('CREATE INDEX idx_quotes_lead ON quotes(lead_id)');
+        } catch (Throwable $e) {
+            // El índice ya existe.
+        }
     }
 
     private static function ensureMigrationsTable(PDO $pdo): void

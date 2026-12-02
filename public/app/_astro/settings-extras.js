@@ -367,6 +367,126 @@ async function applyUpdate() {
   }
 }
 
+function quoteField(name) {
+  return document.querySelector(`#quote-settings-form [name="${name}"]`);
+}
+
+const QUOTE_FIELD_MAP = {
+  company_name: "name",
+  company_tax_id: "tax_id",
+  company_address: "address",
+  company_phone: "phone",
+  company_email: "email",
+  company_website: "website",
+};
+
+function fillQuoteSettings(data) {
+  const company = data?.company ?? {};
+  Object.entries(QUOTE_FIELD_MAP).forEach(([key, source]) => {
+    const field = quoteField(key);
+    if (field) field.value = company[source] ?? "";
+  });
+  const preview = document.getElementById("quote-logo-preview");
+  const empty = document.getElementById("quote-logo-empty");
+  const remove = document.getElementById("quote-logo-remove");
+  const logoUrl = data?.logo_url ?? "";
+  if (preview) {
+    if (logoUrl) {
+      preview.src = `${logoUrl}?t=${Date.now()}`;
+      preview.classList.remove("hidden");
+      empty?.classList.add("hidden");
+      remove?.classList.remove("hidden");
+    } else {
+      preview.removeAttribute("src");
+      preview.classList.add("hidden");
+      empty?.classList.remove("hidden");
+      remove?.classList.add("hidden");
+    }
+  }
+  const number = data?.next_number ?? "";
+  const previewBadge = document.getElementById("quote-number-preview");
+  if (previewBadge && number) previewBadge.textContent = `Siguiente: ${number}`;
+  const hint = document.getElementById("quote-number-hint");
+  if (hint && number) hint.textContent = number;
+}
+
+function initQuoteSettings() {
+  const form = document.getElementById("quote-settings-form");
+  if (!form || currentUser()?.role !== "admin") return;
+
+  const load = async () => {
+    try {
+      fillQuoteSettings((await request("/settings/quotes")).data);
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  };
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = form.querySelector("[data-save-quote]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+      const payload = await request("/settings/quotes", {
+        method: "PATCH",
+        body: {
+          company_name: quoteField("company_name")?.value ?? "",
+          company_tax_id: quoteField("company_tax_id")?.value ?? "",
+          company_address: quoteField("company_address")?.value ?? "",
+          company_phone: quoteField("company_phone")?.value ?? "",
+          company_email: quoteField("company_email")?.value ?? "",
+          company_website: quoteField("company_website")?.value ?? "",
+        },
+      });
+      fillQuoteSettings(payload.data);
+      toast("Datos de empresa para presupuestos guardados.");
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  const input = document.getElementById("quote-logo-input");
+  input?.addEventListener("change", async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast("El logo no puede superar 2 MB.", "error");
+      input.value = "";
+      return;
+    }
+    const data = new FormData();
+    data.append("file", file);
+    try {
+      fillQuoteSettings(await upload("/settings/quotes/logo", data));
+      toast("Logo actualizado.");
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      input.value = "";
+    }
+  });
+
+  document.getElementById("quote-logo-remove")?.addEventListener("click", async () => {
+    const confirmed = await confirmDialog({
+      title: "Quitar logo",
+      message: "Los presupuestos nuevos se generarán sin logo. Los ya creados no cambian.",
+      confirmLabel: "Quitar logo",
+    });
+    if (!confirmed) return;
+    try {
+      fillQuoteSettings((await request("/settings/quotes/logo", { method: "DELETE" })).data);
+      toast("Logo eliminado.");
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+
+  load();
+}
+
 function initUpdates() {
   const panel = document.getElementById("updates-panel");
   if (!panel || currentUser()?.role !== "admin") return;
@@ -381,6 +501,7 @@ function initUpdates() {
 async function init() {
   await boot();
   initImport();
+  initQuoteSettings();
   initUpdates();
 
   document.getElementById("trash-filter")?.addEventListener("change", (event) => {

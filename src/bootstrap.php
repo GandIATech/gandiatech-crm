@@ -4,7 +4,7 @@ declare(strict_types=1);
 define('BASE_PATH', dirname(__DIR__));
 
 /** Versión publicada de la aplicación. Debe coincidir con el tag del release. */
-define('APP_VERSION', '1.4.2');
+define('APP_VERSION', '1.5.0');
 
 /**
  * Clave pública Ed25519 con la que se verifica la firma de latest.json.
@@ -110,6 +110,9 @@ require __DIR__ . '/Settings.php';
 require __DIR__ . '/Auth.php';
 require __DIR__ . '/Mailer.php';
 require __DIR__ . '/Notifier.php';
+require __DIR__ . '/Quotes.php';
+require __DIR__ . '/Pdf.php';
+require __DIR__ . '/QuotePdf.php';
 
 // Mientras se copian los ficheros de una actualización, el resto de peticiones
 // recibe una página de mantenimiento breve. Si el proceso murió a medias, el

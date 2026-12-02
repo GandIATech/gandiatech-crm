@@ -1,6 +1,7 @@
 import { o as openModal, l as toast, n as confirmDialog, a as esc, t as avatar } from "./ui.CJdB5Grl.js";
 import { i as money, t as formatDate, u as relativeTime } from "./format.BIwoWcf9.js";
 import { boot, currentUser, mountAttachments, observeDialogs, request } from "./crm-extras.js";
+import { installLeadStatusWatcher, mountQuotePanel } from "./quotes.js";
 
 const LOST_REASONS = ["Precio elevado", "Eligió competidor", "Sin respuesta", "Proyecto cancelado", "Otro"];
 const INTERACTION_LABELS = { llamada: "Llamada", reunion: "Reunión", correo: "Correo", nota: "Nota comercial" };
@@ -344,6 +345,7 @@ function enhanceLeadDialog(dialog) {
   });
 
   mountAttachments(dialog, "lead", leadId);
+  mountQuotePanel(dialog, leadId);
 }
 
 async function init() {
@@ -374,4 +376,5 @@ async function init() {
   observeDialogs(enhanceLeadDialog);
 }
 
+installLeadStatusWatcher();
 init();
