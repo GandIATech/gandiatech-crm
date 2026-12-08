@@ -1,6 +1,10 @@
 -- 003: simplifica el embudo por defecto a 6 estados y añade su descripción.
 -- Los leads que estuvieran en "Propuesta" pasan a "Cualificado", que absorbe
--- esa etapa. La columna description se añade antes desde Database::migrate().
+-- esa etapa. La columna se añade aquí para que la migración también funcione
+-- durante una actualización automática, donde el código PHP nuevo aún no se ha
+-- recargado y no puede completar el esquema desde Database::migrate().
+
+ALTER TABLE lead_statuses ADD COLUMN description VARCHAR(255) NOT NULL DEFAULT '';
 
 UPDATE leads
 SET status_id = (SELECT id FROM lead_statuses WHERE name = 'Cualificado')

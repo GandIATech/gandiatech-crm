@@ -132,6 +132,32 @@ final class Database
         }
 
         self::execSql($pdo, $schema, $driver);
+        self::markMigrationsApplied($pdo, $driver);
+    }
+
+    /**
+     * Una instalación nueva ya parte del esquema completo, así que sus
+     * migraciones históricas no deben volver a ejecutarse.
+     */
+    private static function markMigrationsApplied(PDO $pdo, string $driver): void
+    {
+        self::ensureMigrationsTable($pdo, $driver);
+
+        $versions = [self::SCHEMA_BASELINE];
+        foreach (glob(BASE_PATH . '/database/migrations/*.sql') ?: [] as $file) {
+            if (preg_match('/^(\d{3,})_[A-Za-z0-9._-]+\.sql$/', basename($file), $matches) === 1) {
+                $versions[] = (int) $matches[1];
+            }
+        }
+
+        $stmt = $pdo->prepare(
+            self::insertIgnoreKeyword($driver) . ' INTO schema_migrations (version, applied_at) VALUES (?, ?)'
+        );
+        foreach (array_unique($versions) as $version) {
+            if ($version > 0) {
+                $stmt->execute([$version, now_utc()]);
+            }
+        }
     }
 
     /**
@@ -161,7 +187,6 @@ final class Database
                 'password_changed_at' => 'VARCHAR(32) NULL',
             ],
             'contacts' => ['deleted_at' => 'VARCHAR(32) NULL'],
-            'lead_statuses' => ['description' => "VARCHAR(255) NOT NULL DEFAULT ''"],
             'leads' => ['lost_reason' => 'TEXT NULL', 'deleted_at' => 'VARCHAR(32) NULL'],
             'projects' => ['budgeted_hours' => 'DOUBLE NOT NULL DEFAULT 0', 'hourly_rate' => 'DOUBLE NOT NULL DEFAULT 0', 'share_token' => 'VARCHAR(64) NULL', 'share_created_at' => 'VARCHAR(32) NULL', 'deleted_at' => 'VARCHAR(32) NULL'],
             'tasks' => ['deleted_at' => 'VARCHAR(32) NULL'],
@@ -329,9 +354,10 @@ final class Database
         }
     }
 
-    private static function ensureMigrationsTable(PDO $pdo): void
+    private static function ensureMigrationsTable(PDO $pdo, ?string $driver = null): void
     {
-        if (self::$driver === 'mysql') {
+        $driver ??= self::$driver;
+        if ($driver === 'mysql') {
             $pdo->exec(
                 'CREATE TABLE IF NOT EXISTS schema_migrations ('
                 . 'version INT UNSIGNED NOT NULL, applied_at VARCHAR(32) NOT NULL, '

@@ -4,6 +4,17 @@ Todas las versiones relevantes de GandiaTech CRM se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el versionado sigue [SemVer](https://semver.org/lang/es/).
 
+## [1.6.1] - 2026-12-08
+
+### Corregido
+
+- La actualización automática desde 1.5.1 aplica correctamente la migración
+  `003_simplificar_estados_lead.sql`. La propia migración crea la columna
+  `description` antes de usarla, sin depender de que el código PHP nuevo se
+  haya recargado durante el proceso de actualización.
+- Las instalaciones nuevas registran las migraciones históricas como aplicadas,
+  ya que parten del esquema actualizado, y conservan los índices de rendimiento.
+
 ## [1.6.0] - 2026-12-08
 
 ### Cambiado
@@ -295,6 +306,7 @@ Primera versión pública.
 - Purga en cascada de adjuntos al vaciar proyectos y leads de la papelera.
 - Migraciones idempotentes para actualizar instalaciones existentes.
 
+[1.6.1]: https://github.com/GandIATech/gandiatech-crm/releases/tag/v1.6.1
 [1.6.0]: https://github.com/GandIATech/gandiatech-crm/releases/tag/v1.6.0
 [1.5.1]: https://github.com/GandIATech/gandiatech-crm/releases/tag/v1.5.1
 [1.5.0]: https://github.com/GandIATech/gandiatech-crm/releases/tag/v1.5.0
