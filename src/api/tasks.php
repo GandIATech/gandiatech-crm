@@ -91,6 +91,8 @@ function handle_tasks(string $method, ?int $id, array $user): void
             throw new HttpError('Revisa los campos marcados.', 422, ['assigned_to' => 'El usuario asignado no existe.']);
         }
         $due = task_due_date($input['due_date'] ?? null);
+        $leadId = ensure_fk('leads', int_or_null($input['lead_id'] ?? null), $user);
+        $projectId = ensure_fk('projects', int_or_null($input['project_id'] ?? null), $user);
 
         $pdo->prepare(
             'INSERT INTO tasks (title, description, due_date, priority, status, assigned_to, lead_id, project_id, created_by, completed_at, created_at, updated_at)
@@ -102,8 +104,8 @@ function handle_tasks(string $method, ?int $id, array $user): void
             $priority,
             $status,
             $assignedTo,
-            ensure_fk('leads', int_or_null($input['lead_id'] ?? null), $user),
-            ensure_fk('projects', int_or_null($input['project_id'] ?? null), $user),
+            $leadId,
+            $projectId,
             (int) $user['id'],
             $status === 'completada' ? now_utc() : null,
             now_utc(),
@@ -118,7 +120,7 @@ function handle_tasks(string $method, ?int $id, array $user): void
                 'task',
                 'Nueva tarea: ' . $title,
                 $user['name'] . ' te ha asignado la tarea «' . $title . '»' . ($due ? ' para el ' . $due : '') . '.',
-                crm_url('/app/tasks/?task=' . $newId)
+                crm_url($projectId ? '/app/projects/?project=' . $projectId : '/app/tasks/?task=' . $newId)
             );
         }
 
@@ -148,6 +150,10 @@ function handle_tasks(string $method, ?int $id, array $user): void
             $completedAt = null;
         }
 
+        $leadId = array_key_exists('lead_id', $input) ? ensure_fk('leads', int_or_null($input['lead_id']), $user) : int_or_null($current['lead_id']);
+        $projectId = array_key_exists('project_id', $input) ? ensure_fk('projects', int_or_null($input['project_id']), $user) : int_or_null($current['project_id']);
+        $taskUrl = crm_url($projectId ? '/app/projects/?project=' . $projectId : '/app/tasks/?task=' . $id);
+
         $pdo->prepare(
             'UPDATE tasks SET title = ?, description = ?, due_date = ?, priority = ?, status = ?, assigned_to = ?, lead_id = ?, project_id = ?, completed_at = ?, updated_at = ? WHERE id = ?'
         )->execute([
@@ -157,8 +163,8 @@ function handle_tasks(string $method, ?int $id, array $user): void
             $priority,
             $status,
             $assignedTo,
-            array_key_exists('lead_id', $input) ? ensure_fk('leads', int_or_null($input['lead_id']), $user) : int_or_null($current['lead_id']),
-            array_key_exists('project_id', $input) ? ensure_fk('projects', int_or_null($input['project_id']), $user) : int_or_null($current['project_id']),
+            $leadId,
+            $projectId,
             $completedAt,
             now_utc(),
             $id,
@@ -178,7 +184,7 @@ function handle_tasks(string $method, ?int $id, array $user): void
                 'task',
                 'Tarea completada: ' . $title,
                 $user['name'] . ' ha completado la tarea «' . $title . '».',
-                crm_url('/app/tasks/?task=' . $id)
+                $taskUrl
             );
         }
 
@@ -188,7 +194,7 @@ function handle_tasks(string $method, ?int $id, array $user): void
                 'task',
                 'Tarea asignada: ' . $title,
                 $user['name'] . ' te ha asignado la tarea «' . $title . '».',
-                crm_url('/app/tasks/?task=' . $id)
+                $taskUrl
             );
         }
 
@@ -265,6 +271,10 @@ function task_filters(?array $user = null): array
     if ($project > 0) {
         $where[] = 't.project_id = ?';
         $params[] = $project;
+    }
+
+    if (query_string('without_project') === '1') {
+        $where[] = 't.project_id IS NULL';
     }
 
     if (query_string('overdue') === '1') {

@@ -104,7 +104,7 @@ try {
             break;
         case 'projects':
             require BASE_PATH . '/src/api/projects.php';
-            handle_projects($method, $id, $user);
+            handle_projects($method, $id, $action, $user);
             break;
         case 'tasks':
             require BASE_PATH . '/src/api/tasks.php';

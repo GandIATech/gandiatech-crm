@@ -115,6 +115,17 @@ function renderSuccess(dialog, quote) {
   window.setTimeout(() => downloadQuote(quote.id), 250);
 }
 
+function updateLeadValue(dialog, total) {
+  const target = dialog.querySelector("[data-lead-value]");
+  if (target) target.textContent = money(total);
+  const convert = dialog.querySelector("[data-lead-budget]");
+  if (convert) {
+    const url = new URL(convert.getAttribute("href") || "", window.location.origin);
+    url.searchParams.set("budget", String(Number(total) || 0));
+    convert.setAttribute("href", url.pathname + url.search);
+  }
+}
+
 function downloadQuote(id) {
   const link = document.createElement("a");
   link.href = `/api/quotes/${id}/pdf`;
@@ -154,6 +165,7 @@ export async function openQuoteDialog(leadOrId, options = {}) {
     width: "min(96vw, 860px)",
     body: `
       <form id="quote-form" class="space-y-5">
+        <div data-form-error class="hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium text-red-700" role="alert" aria-live="polite"></div>
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
             <label class="field-label" for="quote-type">Tipo de proyecto</label>
@@ -201,7 +213,7 @@ export async function openQuoteDialog(leadOrId, options = {}) {
             <button type="button" class="btn btn-secondary btn-sm" data-add-row>Añadir línea</button>
           </div>
           <div class="mt-2 overflow-x-auto">
-            <table class="w-full min-w-[600px] text-[12px]">
+            <table class="w-full min-w-[600px] text-[12px]" style="table-layout:fixed">
               <thead>
                 <tr class="border-b border-line text-[10px] uppercase tracking-wide text-muted">
                   <th class="pb-2 text-left font-semibold">Descripción</th>
@@ -260,10 +272,45 @@ export async function openQuoteDialog(leadOrId, options = {}) {
       const save = element.querySelector("[data-save]");
       if (!form || !items) return;
 
+      const errorBox = form.querySelector("[data-form-error]");
+      const clearFormError = () => {
+        if (!errorBox) return;
+        errorBox.classList.add("hidden");
+        errorBox.textContent = "";
+        form.querySelectorAll('[aria-invalid="true"]').forEach((field) => {
+          field.removeAttribute("aria-invalid");
+          field.style.borderColor = "";
+          field.style.boxShadow = "";
+        });
+      };
+      const showFormError = (message, field = null) => {
+        clearFormError();
+        if (!errorBox) {
+          toast(message, "error");
+          field?.focus();
+          return;
+        }
+        errorBox.textContent = message;
+        errorBox.classList.remove("hidden");
+        if (field) {
+          field.setAttribute("aria-invalid", "true");
+          field.style.borderColor = "#fca5a5";
+          field.style.boxShadow = "0 0 0 2px #fee2e2";
+          field.focus({ preventScroll: true });
+        }
+        errorBox.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      };
+
       recalc(form);
 
-      form.addEventListener("input", () => recalc(form));
-      form.addEventListener("change", () => recalc(form));
+      form.addEventListener("input", () => {
+        clearFormError();
+        recalc(form);
+      });
+      form.addEventListener("change", () => {
+        clearFormError();
+        recalc(form);
+      });
 
       typeSelect?.addEventListener("change", () => {
         if (hint) hint.textContent = TYPES[typeSelect.value]?.hint ?? "";
@@ -296,9 +343,10 @@ export async function openQuoteDialog(leadOrId, options = {}) {
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         if (!save) return;
+        clearFormError();
         const rows = Array.from(items.querySelectorAll("[data-item]"));
         const quoteItems = [];
-        for (const row of rows) {
+        for (const [index, row] of rows.entries()) {
           const description = String(row.querySelector('[name="description"]')?.value ?? "").trim();
           const quantity = Number(row.querySelector('[name="quantity"]')?.value ?? 0);
           const unitPrice = Number(row.querySelector('[name="unit_price"]')?.value ?? 0);
@@ -306,17 +354,26 @@ export async function openQuoteDialog(leadOrId, options = {}) {
           // y no deben impedir guardar el presupuesto.
           if (description === "" && unitPrice === 0) continue;
           if (description === "") {
-            toast("Cada línea necesita una descripción.", "error");
+            showFormError(
+              `La línea ${index + 1} necesita una descripción.`,
+              row.querySelector('[name="description"]')
+            );
             return;
           }
           if (!(quantity > 0)) {
-            toast("La cantidad debe ser mayor que cero.", "error");
+            showFormError(
+              `La cantidad de la línea ${index + 1} debe ser mayor que cero.`,
+              row.querySelector('[name="quantity"]')
+            );
             return;
           }
           quoteItems.push({ description, quantity, unit_price: unitPrice });
         }
         if (quoteItems.length === 0) {
-          toast("Añade al menos un servicio al presupuesto.", "error");
+          showFormError(
+            "Añade al menos un servicio al presupuesto.",
+            rows[0]?.querySelector('[name="description"]')
+          );
           return;
         }
 
@@ -344,8 +401,11 @@ export async function openQuoteDialog(leadOrId, options = {}) {
           if (typeof options.onCreated === "function") {
             options.onCreated(quote);
           }
+          window.dispatchEvent(new CustomEvent("crm:quote-created", {
+            detail: { leadId: Number(lead.id), total: Number(quote.total) || 0 },
+          }));
         } catch (error) {
-          toast(error.message, "error");
+          showFormError(error.message || "No se pudo guardar el presupuesto.");
           save.disabled = false;
           save.textContent = "Guardar y descargar PDF";
         }
@@ -411,7 +471,12 @@ export async function mountQuotePanel(dialog, leadId) {
   };
 
   section.querySelector("[data-new-quote]")?.addEventListener("click", () => {
-    openQuoteDialog(leadId, { onCreated: render });
+    openQuoteDialog(leadId, {
+      onCreated: (quote) => {
+        void render();
+        updateLeadValue(dialog, quote.total);
+      },
+    });
   });
 
   await render();

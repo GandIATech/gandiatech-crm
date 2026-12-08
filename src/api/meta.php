@@ -12,7 +12,7 @@ function handle_meta(): never
     )->fetchAll();
 
     $statuses = $pdo->query(
-        'SELECT id, name, color, position, is_won, is_lost FROM lead_statuses ORDER BY position, id'
+        'SELECT id, name, description, color, position, is_won, is_lost FROM lead_statuses ORDER BY position, id'
     )->fetchAll();
 
     $contactParams = [];

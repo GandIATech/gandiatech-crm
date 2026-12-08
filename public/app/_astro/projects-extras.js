@@ -1,6 +1,7 @@
 import { o as openModal, l as toast, n as confirmDialog, a as esc, t as avatar } from "./ui.CJdB5Grl.js";
 import { i as money, t as formatDate, u as relativeTime } from "./format.BIwoWcf9.js";
 import { boot, currentUser, mountAttachments, observeDialogs, request } from "./crm-extras.js";
+import { t as openTaskForm } from "./task-form.DUqiWS-b.js";
 
 let templates = null;
 let meta = null;
@@ -105,6 +106,110 @@ function timeEntryRow(entry, onDelete, onEdit) {
   return row;
 }
 
+const TASK_PRIORITY = { baja: "Baja", media: "Media", alta: "Alta" };
+
+function projectTaskRow(task, refresh) {
+  const done = task.status === "completada";
+  const overdue = task.due_date && task.due_date < localToday() && !done;
+  const row = document.createElement("div");
+  row.className = `flex items-center gap-2.5 rounded-xl border border-line px-2.5 py-2 ${done ? "bg-cream/40" : "bg-white"}`;
+  row.dataset.taskId = String(task.id);
+  row.innerHTML = `
+    <button type="button" data-project-task-toggle class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${done ? "border-emerald-500 bg-emerald-500 text-white" : "border-line text-transparent hover:border-accent hover:text-accent"}" aria-label="${done ? "Reabrir tarea" : "Cerrar tarea"}">
+      <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+    </button>
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-[12.5px] font-semibold ${done ? "text-muted line-through" : ""}">${esc(task.title)}</p>
+      <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-muted">
+        <span class="${overdue ? "font-semibold text-red-600" : ""}">${esc(task.due_date ? formatDate(task.due_date) : "Sin fecha")}</span>
+        <span class="text-muted/50">·</span>
+        <span>${esc(TASK_PRIORITY[task.priority] ?? task.priority ?? "Media")}</span>
+        <span class="text-muted/50">·</span>
+        <span>${esc(task.assigned_name || "Sin asignar")}</span>
+      </p>
+    </div>
+    <button type="button" data-project-task-edit class="icon-btn h-7 w-7 shrink-0" aria-label="Editar tarea">
+      <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.17 6.83a2.83 2.83 0 0 0-4-4L3 16.83V21h4.17Z"/><path d="m15 5 4 4"/></svg>
+    </button>`;
+
+  row.querySelector("[data-project-task-toggle]")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await request(`/tasks/${task.id}`, {
+        method: "PATCH",
+        body: { status: done ? "pendiente" : "completada" },
+      });
+      toast(done ? "Tarea reabierta." : "Tarea cerrada.");
+      await refresh();
+    } catch (error) {
+      toast(error.message, "error");
+      button.disabled = false;
+    }
+  });
+
+  row.querySelector("[data-project-task-edit]")?.addEventListener("click", () => {
+    openTaskForm({ task, projectId: task.project_id, lockProject: true, onSaved: refresh });
+  });
+
+  return row;
+}
+
+async function openTemplateGenerator(projectId, onSaved) {
+  const rows = await loadTemplates();
+  if (!rows.length) {
+    toast("No hay plantillas de tareas disponibles.", "error");
+    return;
+  }
+
+  openModal({
+    title: "Generar tareas desde plantilla",
+    subtitle: "Se añadirán al proyecto las tareas de la plantilla elegida, con sus fechas relativas.",
+    width: "min(94vw, 520px)",
+    body: `
+      <form id="project-template-form" class="space-y-4">
+        <div>
+          <label class="field-label" for="project-template-select">Plantilla</label>
+          <select id="project-template-select" name="template_id" class="select" required>
+            ${rows.map((template) => `<option value="${template.id}">${esc(template.name)} (${template.items_count} tareas)</option>`).join("")}
+          </select>
+        </div>
+      </form>`,
+    footer: `
+      <button type="button" class="btn btn-secondary" data-cancel>Cancelar</button>
+      <button type="submit" form="project-template-form" class="btn btn-primary" data-generate>Generar tareas</button>`,
+    onMount: (element) => {
+      element.querySelector("[data-cancel]")?.addEventListener("click", () => element.close());
+      element.querySelector("#project-template-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const submit = element.querySelector("[data-generate]");
+        const data = new FormData(form);
+        if (submit) {
+          submit.disabled = true;
+          submit.textContent = "Generando…";
+        }
+        try {
+          const result = await request(`/projects/${projectId}/tasks-from-template`, {
+            method: "POST",
+            body: { template_id: data.get("template_id") },
+          });
+          const created = Number(result.data.created) || 0;
+          toast(created === 1 ? "Se ha generado 1 tarea." : `Se han generado ${created} tareas.`);
+          element.close();
+          await onSaved?.();
+        } catch (error) {
+          toast(error.message, "error");
+          if (submit) {
+            submit.disabled = false;
+            submit.textContent = "Generar tareas";
+          }
+        }
+      });
+    },
+  });
+}
+
 function enhanceProjectDialog(dialog) {
   const marker = dialog.querySelector("[data-project-id]");
   if (!marker || dialog.dataset.projectExtras) return;
@@ -118,6 +223,23 @@ function enhanceProjectDialog(dialog) {
     heading.textContent.trim().startsWith("Tareas")
   );
   const tasksBlock = tasksHeading?.parentElement ?? null;
+
+  const tasksSection = document.createElement("section");
+  tasksSection.className = "mt-6 rounded-2xl border border-line p-4";
+  tasksSection.innerHTML = `
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <h3 class="font-display text-base font-bold">Tareas del proyecto <span class="font-sans text-[11px] font-semibold text-muted" data-project-task-count></span></h3>
+        <p class="mt-0.5 text-[11px] text-muted">Estas tareas se gestionan aquí, dentro del proyecto, y no aparecen en el menú Tareas.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-project-template>Generar desde plantilla</button>
+        <button type="button" class="btn btn-primary btn-sm" data-project-task-add>Añadir tarea</button>
+      </div>
+    </div>
+    <div class="mt-3 space-y-1.5" data-project-task-list>
+      <p class="rounded-xl border border-dashed border-line px-3 py-3 text-[12px] text-muted">Cargando tareas…</p>
+    </div>`;
 
   const extras = document.createElement("div");
   extras.className = "mt-6 space-y-4";
@@ -157,9 +279,34 @@ function enhanceProjectDialog(dialog) {
     </div>`;
 
   if (tasksBlock) {
-    body.insertBefore(extras, tasksBlock);
+    tasksBlock.replaceWith(tasksSection);
+    tasksSection.after(extras);
   } else {
+    body.appendChild(tasksSection);
     body.appendChild(extras);
+  }
+
+  const taskList = tasksSection.querySelector("[data-project-task-list]");
+  const taskCount = tasksSection.querySelector("[data-project-task-count]");
+  const addTask = () => {
+    openTaskForm({
+      projectId,
+      assignedTo: activeProject?.owner_id,
+      leadId: activeProject?.lead_id,
+      lockProject: true,
+      onSaved: refresh,
+    });
+  };
+  tasksSection.querySelector("[data-project-task-add]")?.addEventListener("click", addTask);
+  tasksSection.querySelector("[data-project-template]")?.addEventListener("click", () => {
+    openTemplateGenerator(projectId, refresh);
+  });
+
+  const footerAdd = dialog.querySelector("[data-add-task-footer]");
+  if (footerAdd) {
+    const replacement = footerAdd.cloneNode(true);
+    footerAdd.replaceWith(replacement);
+    replacement.addEventListener("click", addTask);
   }
 
   const profitBox = extras.querySelector("[data-profitability]");
@@ -172,11 +319,16 @@ function enhanceProjectDialog(dialog) {
       const data = await request(`/projects/${projectId}`);
       activeProject = data.data.project ?? null;
       const time = data.data.time ?? {};
+      const progress = Number(activeProject?.progress) || 0;
       const progressLabel = Array.from(body.querySelectorAll("span")).find(
         (label) => label.textContent.trim() === "Avance del proyecto"
       );
       const progressBlock = progressLabel?.parentElement?.parentElement;
       if (progressBlock) {
+        const percentLabel = progressLabel?.nextElementSibling;
+        if (percentLabel) percentLabel.textContent = `${progress}%`;
+        const progressBar = progressBlock.querySelector('[style*="width"]');
+        if (progressBar) progressBar.style.width = `${progress}%`;
         progressBlock.querySelector("[data-progress-mode]")?.remove();
         const hint = document.createElement("p");
         hint.className = "mt-1.5 text-[10px] text-muted";
@@ -184,6 +336,18 @@ function enhanceProjectDialog(dialog) {
         hint.textContent = progressHint(activeProject);
         progressBlock.appendChild(hint);
       }
+
+      const projectTasks = data.data.tasks ?? [];
+      if (taskCount) {
+        taskCount.textContent = `(${Number(activeProject?.tasks_done) || 0}/${Number(activeProject?.tasks_total) || 0})`;
+      }
+      taskList.innerHTML = "";
+      if (projectTasks.length === 0) {
+        taskList.innerHTML = '<p class="rounded-xl border border-dashed border-line px-3 py-3 text-[12px] text-muted">Sin tareas asociadas todavía. Añade una o genera las de una plantilla.</p>';
+      } else {
+        projectTasks.forEach((task) => taskList.appendChild(projectTaskRow(task, refresh)));
+      }
+
       renderProfitability(profitBox, time);
       const entries = data.data.time_entries ?? [];
       timeList.innerHTML = "";

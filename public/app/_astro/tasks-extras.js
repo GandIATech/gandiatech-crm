@@ -16,7 +16,6 @@ let calendarActive = false;
 let mode = "month";
 let anchor = new Date();
 let owner = "";
-let project = "";
 let openTasks = null;
 
 function iso(date) {
@@ -132,10 +131,6 @@ function renderCalendar(rows) {
           <option value="">Todo el equipo</option>
           ${(meta.users ?? []).map((user) => `<option value="${user.id}" ${String(owner) === String(user.id) ? "selected" : ""}>${esc(user.name)}</option>`).join("")}
         </select>
-        <select class="select min-w-[160px]" data-cal-project>
-          <option value="">Todos los proyectos</option>
-          ${(meta.projects ?? []).map((item) => `<option value="${item.id}" ${String(project) === String(item.id) ? "selected" : ""}>${esc(item.name)}</option>`).join("")}
-        </select>
       </div>
     </div>
     <div class="overflow-x-auto rounded-2xl border border-line">${grid}</div>`;
@@ -162,10 +157,6 @@ function renderCalendar(rows) {
     owner = event.target.value;
     loadCalendar();
   });
-  calendar.querySelector("[data-cal-project]")?.addEventListener("change", (event) => {
-    project = event.target.value;
-    loadCalendar();
-  });
   calendar.querySelectorAll("[data-calendar-task]").forEach((button) => {
     button.addEventListener("click", () => {
       window.location.href = `/app/tasks/?view=all&task=${button.dataset.calendarTask}`;
@@ -184,8 +175,8 @@ async function loadCalendar() {
         to: iso(end),
         with_due: 1,
         open: 1,
+        without_project: 1,
         ...(owner ? { assigned_to: owner } : {}),
-        ...(project ? { project_id: project } : {}),
         per_page: 300,
       },
     });

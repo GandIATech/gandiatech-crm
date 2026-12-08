@@ -18,6 +18,7 @@ function handle_statuses(string $method, ?int $id, array $user): void
     if ($id === null && $method === 'POST') {
         $input = json_input();
         $name = require_text($input, 'name', 'El nombre', 60);
+        $description = clean_string($input['description'] ?? '', 255);
         $color = normalize_color($input['color'] ?? null, '#FF5A36');
         $position = bounded_int($input['position'] ?? 0, 0, 0, 1000000);
         $isWon = (int) ($input['is_won'] ?? 0) === 1 ? 1 : 0;
@@ -37,8 +38,8 @@ function handle_statuses(string $method, ?int $id, array $user): void
         }
 
         $pdo->prepare(
-            'INSERT INTO lead_statuses (name, color, position, is_won, is_lost, created_at) VALUES (?, ?, ?, ?, ?, ?)'
-        )->execute([$name, $color, $position, $isWon, $isLost, now_utc()]);
+            'INSERT INTO lead_statuses (name, description, color, position, is_won, is_lost, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        )->execute([$name, $description, $color, $position, $isWon, $isLost, now_utc()]);
         $newId = (int) $pdo->lastInsertId();
         log_activity('status', $newId, 'estado_creado', 'ha creado el estado de lead «' . $name . '»');
         json_response(status_full($newId), 201);
@@ -48,6 +49,7 @@ function handle_statuses(string $method, ?int $id, array $user): void
         $input = json_input();
         $current = record_or_404('lead_statuses', $id, 'Estado no encontrado.');
         $name = array_key_exists('name', $input) ? require_text($input, 'name', 'El nombre', 60) : $current['name'];
+        $description = array_key_exists('description', $input) ? clean_string($input['description'], 255) : (string) ($current['description'] ?? '');
         $color = array_key_exists('color', $input) ? normalize_color($input['color'], $current['color']) : $current['color'];
         $position = array_key_exists('position', $input) ? bounded_int($input['position'], 0, 0, 1000000) : (int) $current['position'];
         $isWon = array_key_exists('is_won', $input) ? ((int) $input['is_won'] === 1 ? 1 : 0) : (int) $current['is_won'];
@@ -70,8 +72,8 @@ function handle_statuses(string $method, ?int $id, array $user): void
         }
 
         $pdo->prepare(
-            'UPDATE lead_statuses SET name = ?, color = ?, position = ?, is_won = ?, is_lost = ? WHERE id = ?'
-        )->execute([$name, $color, $position, $isWon, $isLost, $id]);
+            'UPDATE lead_statuses SET name = ?, description = ?, color = ?, position = ?, is_won = ?, is_lost = ? WHERE id = ?'
+        )->execute([$name, $description, $color, $position, $isWon, $isLost, $id]);
         log_activity('status', $id, 'estado_actualizado', 'ha actualizado el estado de lead «' . $name . '»');
         json_response(status_full($id));
     }

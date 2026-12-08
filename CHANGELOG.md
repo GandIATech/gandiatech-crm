@@ -4,6 +4,42 @@ Todas las versiones relevantes de GandiaTech CRM se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el versionado sigue [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Cambiado
+
+- El embudo de leads por defecto pasa de siete a seis estados: **Nuevo →
+  Contactado → Cualificado → Negociación → Ganado / Perdido**. «Propuesta» deja
+  de ser una etapa; los presupuestos se siguen gestionando desde la ficha del
+  lead y el formulario se abre al pasar a **Cualificado**.
+- Cada estado de lead incluye ahora una descripción editable que se muestra en
+  la guía del embudo, en la tabla, en el Kanban y en la ficha del lead.
+- Las tareas vinculadas a un proyecto se gestionan desde la ficha del proyecto y
+  dejan de aparecer mezcladas en el menú Tareas, que queda para tareas sueltas o
+  vinculadas a leads.
+
+### Corregido
+
+- El Kanban se actualiza al crear o editar un lead desde el formulario, sin
+  necesidad de refrescar la página ni cambiar a la vista de tabla.
+- Al generar un presupuesto, el valor del lead se actualiza al importe del
+  presupuesto y la ficha y el listado reflejan el nuevo valor sin recargar.
+- Las columnas de la tabla de líneas del presupuesto mantienen su posición al
+  escribir importes; antes el campo de precio se desplazaba hacia la izquierda.
+- Los errores del formulario de presupuesto se muestran dentro del propio
+  formulario, identificando la línea o campo que necesita corrección, en lugar
+  de una notificación en el borde inferior de la pantalla.
+
+### Añadido
+
+- Guía visual del embudo en la página de Leads para explicar cuándo usar cada
+  estado.
+- Tooltip ligero al pasar el ratón o enfocar el nombre de un estado en el Kanban,
+  con su descripción de ayuda.
+- Edición, cierre y reapertura de tareas desde la ficha del proyecto, además de
+  la creación manual y la generación de tareas desde una plantilla sobre un
+  proyecto ya existente.
+
 ## [1.5.1] - 2026-12-02
 
 ### Corregido

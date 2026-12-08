@@ -185,7 +185,7 @@
                             <span class="help-step-num">3</span>
                             <div>
                                 <h3>Ajusta los estados del pipeline</h3>
-                                <p>En <strong>Configuración → Estados de leads</strong> puedes ordenar, renombrar o añadir estados. Marca uno como ganado y otro como perdido: el dashboard y las métricas los usan para calcular resultados.</p>
+                                <p>En <strong>Configuración → Estados de leads</strong> puedes ordenar, renombrar o añadir estados, y escribir una descripción breve para cada uno. Esa descripción aparece en la guía del embudo y en las vistas de leads. Marca uno como ganado y otro como perdido: el dashboard y las métricas los usan para calcular resultados.</p>
                             </div>
                         </div>
                         <div class="help-step">
@@ -222,7 +222,7 @@
                             <span class="help-step-num">2</span>
                             <div>
                                 <h3>Mueve el estado a medida que avanza</h3>
-                                <p>El pipeline por defecto es <strong>Nuevo → Contactado → Cualificado → Propuesta → Negociación → Ganado / Perdido</strong>. Puedes cambiar el estado desde la propia tabla sin abrir la ficha.</p>
+                                <p>El pipeline por defecto tiene seis estados: <strong>Nuevo → Contactado → Cualificado → Negociación → Ganado / Perdido</strong>. Puedes cambiar el estado desde la propia tabla, el Kanban o la ficha del lead. La guía del embudo de la página de Leads resume qué significa cada uno.</p>
                             </div>
                         </div>
                         <div class="help-step">
@@ -246,6 +246,23 @@
                                 <p>Combina la búsqueda por texto con los filtros de estado y responsable. El valor filtrado y el total se recalculan para que puedas revisar el pipeline de un vistazo.</p>
                             </div>
                         </div>
+                    </div>
+                    <table class="help-roles">
+                        <thead>
+                            <tr><th>Estado</th><th>Cuándo usarlo</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Nuevo</td><td>Lead recién creado. Todavía no se ha contactado.</td></tr>
+                            <tr><td>Contactado</td><td>Primer contacto realizado. Se está validando la necesidad y el encaje.</td></tr>
+                            <tr><td>Cualificado</td><td>Hay necesidad, presupuesto y decisor. Listo para preparar una propuesta.</td></tr>
+                            <tr><td>Negociación</td><td>Propuesta enviada. Se revisan condiciones, alcance y fecha de cierre.</td></tr>
+                            <tr><td>Ganado</td><td>Oportunidad cerrada con éxito.</td></tr>
+                            <tr><td>Perdido</td><td>Oportunidad cerrada sin éxito. Requiere motivo de pérdida.</td></tr>
+                        </tbody>
+                    </table>
+                    <div class="help-callout">
+                        <strong>Propuestas y presupuestos</strong>
+                        <p>«Propuesta» ya no es un estado del lead. Al pasar a <strong>Cualificado</strong> y si todavía no existe un presupuesto, el CRM abre el formulario para generarlo. Al guardarlo, el importe total actualiza el valor del lead. Después puedes gestionarlo desde la ficha del lead.</p>
                     </div>
                     <div class="help-callout">
                         <strong>Visibilidad</strong>
@@ -315,14 +332,14 @@
                             <span class="help-step-num">2</span>
                             <div>
                                 <h3>Arranca con una plantilla de tareas</h3>
-                                <p>Si el proyecto se repite, aplica una plantilla para crear las tareas base de una vez. Después ajusta fechas, responsables y prioridades según el cliente.</p>
+                                <p>Si el proyecto se repite, aplica una plantilla al crearlo o usa <strong>Generar desde plantilla</strong> en su ficha para añadir las tareas base de una vez. Después ajusta fechas, responsables y prioridades según el cliente.</p>
                             </div>
                         </div>
                         <div class="help-step">
                             <span class="help-step-num">3</span>
                             <div>
-                                <h3>Trabaja desde la lista de tareas</h3>
-                                <p>Cambia el estado entre <strong>Pendiente, En progreso y Completada</strong>, ordena por prioridad o vencimiento y usa las vistas de abiertas, vencidas y completadas para no perder nada.</p>
+                                <h3>Gestiona las tareas desde el proyecto</h3>
+                                <p>En la ficha del proyecto puedes añadir tareas, editarlas y cerrarlas o reabrirlas con la casilla de estado. El menú <strong>Tareas</strong> queda para las tareas sueltas o vinculadas a leads, sin mezclar ambos tipos.</p>
                             </div>
                         </div>
                         <div class="help-step">
@@ -342,7 +359,7 @@
                     </div>
                     <div class="help-callout">
                         <strong>Relación entre piezas</strong>
-                        <p>Una tarea puede estar vinculada a un lead o a un proyecto. Ese vínculo hace que aparezca en el contexto correcto y que el equipo sepa para qué se está haciendo.</p>
+                        <p>Una tarea puede estar vinculada a un lead o a un proyecto. Las tareas de proyecto se gestionan dentro de la ficha del proyecto y no aparecen en el menú Tareas; las tareas de lead y las tareas sueltas sí se gestionan desde ese menú.</p>
                     </div>
                     <div class="help-links">
                         <a class="help-link" href="/app/projects/">Abrir Proyectos <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>

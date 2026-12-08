@@ -97,6 +97,11 @@ function handle_quotes(string $method, ?int $id, ?string $action, array $user): 
                     $item['position'],
                 ]);
             }
+
+            // El valor del lead refleja el importe del último presupuesto generado.
+            $pdo->prepare('UPDATE leads SET value = ?, updated_at = ? WHERE id = ?')
+                ->execute([$calculation['total'], now_utc(), $leadId]);
+
             $pdo->commit();
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) {

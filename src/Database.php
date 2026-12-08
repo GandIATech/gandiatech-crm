@@ -160,6 +160,7 @@ final class Database
                 'password_changed_at' => 'VARCHAR(32) NULL',
             ],
             'contacts' => ['deleted_at' => 'VARCHAR(32) NULL'],
+            'lead_statuses' => ['description' => "VARCHAR(255) NOT NULL DEFAULT ''"],
             'leads' => ['lost_reason' => 'TEXT NULL', 'deleted_at' => 'VARCHAR(32) NULL'],
             'projects' => ['budgeted_hours' => 'DOUBLE NOT NULL DEFAULT 0', 'hourly_rate' => 'DOUBLE NOT NULL DEFAULT 0', 'deleted_at' => 'VARCHAR(32) NULL'],
             'tasks' => ['deleted_at' => 'VARCHAR(32) NULL'],
@@ -469,16 +470,15 @@ final class Database
     {
         $driver ??= self::driver();
         $statuses = [
-            ['Nuevo', '#5E6472', 10, 0, 0],
-            ['Contactado', '#2563EB', 20, 0, 0],
-            ['Cualificado', '#7C3AED', 30, 0, 0],
-            ['Propuesta', '#F59E0B', 40, 0, 0],
-            ['Negociación', '#FF5A36', 50, 0, 0],
-            ['Ganado', '#10B981', 60, 1, 0],
-            ['Perdido', '#6B7280', 70, 0, 1],
+            ['Nuevo', '#5E6472', 10, 0, 0, 'Lead recién creado. Todavía no se ha contactado.'],
+            ['Contactado', '#2563EB', 20, 0, 0, 'Primer contacto realizado. Se está validando la necesidad y el encaje.'],
+            ['Cualificado', '#7C3AED', 30, 0, 0, 'Hay necesidad, presupuesto y decisor. Listo para preparar una propuesta.'],
+            ['Negociación', '#FF5A36', 40, 0, 0, 'Propuesta enviada. Se revisan condiciones, alcance y fecha de cierre.'],
+            ['Ganado', '#10B981', 50, 1, 0, 'Oportunidad cerrada con éxito.'],
+            ['Perdido', '#6B7280', 60, 0, 1, 'Oportunidad cerrada sin éxito. Requiere motivo de pérdida.'],
         ];
         $insertStatus = $pdo->prepare(
-            self::insertIgnoreKeyword($driver) . ' INTO lead_statuses (name, color, position, is_won, is_lost, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+            self::insertIgnoreKeyword($driver) . ' INTO lead_statuses (name, color, position, is_won, is_lost, description, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
         );
         foreach ($statuses as $status) {
             $insertStatus->execute([...$status, now_utc()]);

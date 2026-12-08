@@ -12,7 +12,7 @@ function project_status_or_fail(mixed $status): string
     return $value;
 }
 
-function handle_projects(string $method, ?int $id, array $user): void
+function handle_projects(string $method, ?int $id, ?string $action, array $user): void
 {
     $pdo = Database::pdo();
 
@@ -64,6 +64,40 @@ function handle_projects(string $method, ?int $id, array $user): void
             'time' => project_time_summary($project),
             'time_entries' => time_entries_for_project($id),
         ]);
+    }
+
+    if ($id !== null && $method === 'POST' && $action === 'tasks-from-template') {
+        $project = require_owned_access(record_or_404('projects', $id, 'Proyecto no encontrado.'), $user, 'Proyecto no encontrado.');
+        $input = json_input();
+        $templateId = int_or_null($input['template_id'] ?? null);
+        if (!$templateId) {
+            throw new HttpError('Selecciona una plantilla de tareas.', 422, ['template_id' => 'La plantilla no es válida.']);
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $created = apply_task_template(
+                $templateId,
+                $id,
+                int_or_null($project['owner_id']),
+                (int) $user['id'],
+                $project['start_date'] ?? null
+            );
+            if ($created > 0) {
+                log_activity('project', $id, 'plantilla_aplicada', 'ha generado ' . $created . ' tareas desde una plantilla');
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        json_response([
+            'created' => $created,
+            'project' => project_full($id, $user),
+        ], 201);
     }
 
     if ($id === null && $method === 'POST') {

@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS lead_statuses (
     position INTEGER NOT NULL DEFAULT 0,
     is_won INTEGER NOT NULL DEFAULT 0,
     is_lost INTEGER NOT NULL DEFAULT 0,
+    description TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 

@@ -17,6 +17,7 @@ const switchButtons = document.querySelectorAll("[data-leads-view]");
 let meta = { statuses: [] };
 let view = "table";
 let loading = false;
+let kanbanRefreshTimer = null;
 
 function localToday() {
   const now = new Date();
@@ -27,9 +28,11 @@ function localToday() {
 function setView(next) {
   view = next;
   const isKanban = next === "kanban";
+  const guide = document.getElementById("leads-status-guide");
   table?.classList.toggle("hidden", isKanban);
   pagination?.classList.toggle("hidden", isKanban);
   kanban?.classList.toggle("hidden", !isKanban);
+  if (guide) guide.hidden = isKanban || guide.dataset.ready !== "1";
   switchButtons.forEach((button) => {
     const active = button.dataset.leadsView === next;
     button.classList.toggle("bg-white", active);
@@ -40,6 +43,19 @@ function setView(next) {
   if (isKanban) {
     renderKanban();
   }
+}
+
+function scheduleKanbanRefresh() {
+  if (view !== "kanban") return;
+  window.clearTimeout(kanbanRefreshTimer);
+  kanbanRefreshTimer = window.setTimeout(() => {
+    if (view !== "kanban") return;
+    if (loading) {
+      scheduleKanbanRefresh();
+      return;
+    }
+    void renderKanban();
+  }, 80);
 }
 
 async function fetchAllLeads() {
@@ -58,6 +74,107 @@ async function fetchAllLeads() {
     page++;
   } while (page <= pages && page <= 20);
   return all;
+}
+
+function statusGuideItem(status) {
+  const description = String(status.description ?? "").trim();
+  const result = Number(status.is_won) === 1
+    ? '<span class="badge bg-mint/60 text-[10px] text-[#1C6B45]">Ganado</span>'
+    : Number(status.is_lost) === 1
+      ? '<span class="badge bg-cream text-[10px] text-muted">Perdido</span>'
+      : "";
+  return `
+    <div class="rounded-2xl border border-line bg-cream/40 px-3 py-2.5">
+      <div class="flex items-center gap-2">
+        <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:${esc(status.color)}"></span>
+        <p class="min-w-0 flex-1 truncate text-[12px] font-semibold">${esc(status.name)}</p>
+        ${result}
+      </div>
+      <p class="mt-1 text-[11px] leading-relaxed text-muted">${esc(description || "Sin descripción. Puedes añadirla en Configuración → Estados de leads.")}</p>
+    </div>`;
+}
+
+function renderStatusGuide(statuses) {
+  const guide = document.getElementById("leads-status-guide");
+  const list = guide?.querySelector("[data-status-guide-list]");
+  const count = document.getElementById("leads-status-guide-count");
+  if (!guide || !list) return;
+  const rows = [...(statuses ?? [])].sort(
+    (a, b) => Number(a.position) - Number(b.position) || Number(a.id) - Number(b.id)
+  );
+  guide.dataset.ready = rows.length > 0 ? "1" : "0";
+  if (rows.length === 0) {
+    guide.hidden = true;
+    return;
+  }
+  guide.hidden = view === "kanban";
+  if (count) count.textContent = `${rows.length} estado${rows.length === 1 ? "" : "s"}`;
+  list.innerHTML = rows.map(statusGuideItem).join("");
+}
+
+let statusTooltipEl = null;
+let statusTooltipTimer = null;
+
+function ensureStatusTooltip() {
+  if (statusTooltipEl) return statusTooltipEl;
+  statusTooltipEl = document.createElement("div");
+  statusTooltipEl.id = "status-tooltip";
+  statusTooltipEl.setAttribute("role", "tooltip");
+  statusTooltipEl.style.cssText = [
+    "position:fixed",
+    "z-index:80",
+    "max-width:280px",
+    "padding:8px 11px",
+    "border:1px solid #E7E1D7",
+    "border-radius:12px",
+    "background:#fff",
+    "color:#171717",
+    "font-size:11.5px",
+    "line-height:1.55",
+    "box-shadow:0 12px 28px rgba(23,23,23,.12)",
+    "pointer-events:none",
+    "opacity:0",
+    "transform:translateY(4px)",
+    "transition:opacity .12s ease,transform .12s ease",
+    "visibility:hidden",
+  ].join(";");
+  document.body.appendChild(statusTooltipEl);
+  return statusTooltipEl;
+}
+
+function hideStatusTooltip() {
+  if (!statusTooltipEl) return;
+  window.clearTimeout(statusTooltipTimer);
+  statusTooltipEl.style.opacity = "0";
+  statusTooltipEl.style.transform = "translateY(4px)";
+  statusTooltipTimer = window.setTimeout(() => {
+    if (statusTooltipEl && statusTooltipEl.style.opacity === "0") {
+      statusTooltipEl.style.visibility = "hidden";
+    }
+  }, 140);
+}
+
+function showStatusTooltip(trigger) {
+  const text = String(trigger.dataset.statusTooltip ?? "").trim();
+  if (!text) return;
+  const el = ensureStatusTooltip();
+  window.clearTimeout(statusTooltipTimer);
+  el.textContent = text;
+  el.style.visibility = "visible";
+  const margin = 8;
+  const rect = trigger.getBoundingClientRect();
+  const width = el.offsetWidth;
+  let left = rect.left;
+  if (left + width > window.innerWidth - margin) left = window.innerWidth - width - margin;
+  left = Math.max(margin, left);
+  let top = rect.bottom + 6;
+  if (top + el.offsetHeight > window.innerHeight - margin) {
+    top = rect.top - el.offsetHeight - 6;
+  }
+  el.style.left = left + "px";
+  el.style.top = Math.max(margin, top) + "px";
+  el.style.opacity = "1";
+  el.style.transform = "translateY(0)";
 }
 
 function kanbanCard(lead) {
@@ -103,7 +220,7 @@ async function renderKanban() {
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:${esc(status.color)}"></span>
-                <h2 class="truncate font-display text-[14px] font-bold">${esc(status.name)}</h2>
+                <h2 class="truncate font-display text-[14px] font-bold" data-status-tooltip="${esc(status.description || "")}" tabindex="0" aria-describedby="status-tooltip" style="cursor:help;text-decoration:underline dotted;text-underline-offset:3px">${esc(status.name)}</h2>
                 ${Number(status.is_lost) ? '<span class="badge bg-cream text-[9px] text-muted">Perdido</span>' : ""}
               </div>
               <p class="mt-1 text-[11px] text-muted">${items.length} lead${items.length === 1 ? "" : "s"} · ${money(total)}</p>
@@ -134,6 +251,16 @@ async function renderKanban() {
 }
 
 function wireKanban() {
+  kanban.querySelectorAll("[data-status-tooltip]").forEach((trigger) => {
+    trigger.addEventListener("mouseenter", () => showStatusTooltip(trigger));
+    trigger.addEventListener("mouseleave", hideStatusTooltip);
+    trigger.addEventListener("focus", () => showStatusTooltip(trigger));
+    trigger.addEventListener("blur", hideStatusTooltip);
+    trigger.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") hideStatusTooltip();
+    });
+  });
+
   kanban.querySelectorAll("[data-kanban-open]").forEach((button) => {
     button.addEventListener("click", () => {
       const id = Number(button.dataset.kanbanOpen);
@@ -360,6 +487,7 @@ async function init() {
   await boot();
   try {
     meta = (await request("/meta")).data;
+    renderStatusGuide(meta.statuses);
   } catch (error) {
     toast(error.message, "error");
     return;
@@ -380,6 +508,10 @@ async function init() {
   statusFilter?.addEventListener("change", refreshKanban);
   ownerFilter?.addEventListener("change", refreshKanban);
   document.getElementById("clear-filters")?.addEventListener("click", refreshKanban);
+  window.addEventListener("scroll", hideStatusTooltip, true);
+  window.addEventListener("resize", hideStatusTooltip);
+  window.addEventListener("crm:leads-changed", scheduleKanbanRefresh);
+  window.addEventListener("crm:quote-created", scheduleKanbanRefresh);
 
   observeDialogs(enhanceLeadDialog);
 }

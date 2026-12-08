@@ -12,20 +12,42 @@ Node.js y sin servicios externos obligatorios.
 ## Características
 
 - Contactos, leads y proyectos con tareas relacionadas.
-- Estados de lead configurables, motivos de pérdida y seguimiento comercial.
+- Estados de lead configurables con descripción de ayuda, motivos de pérdida y
+  seguimiento comercial.
 - Panel con métricas, actividad reciente y próximas tareas.
 - Imputación de horas por tarea y proyecto, con rentabilidad y desviación.
-- Plantillas de tareas que se aplican al crear un proyecto.
+- Plantillas de tareas que se aplican al crear un proyecto o desde su ficha.
+- Tareas de proyecto editables y cerrables desde la ficha del proyecto; el menú
+  Tareas queda para tareas sueltas o vinculadas a leads.
 - Papelera con restauración y eliminación definitiva.
 - Adjuntos en leads, proyectos y tareas.
 - Roles de administrador, director y comercial, con visibilidad por propietario.
 - Notificaciones internas y por correo SMTP (PHPMailer), con avisos de tareas
   para hoy y vencidas.
 - Presupuestos vinculados a leads, con numeración automática y PDF por tipo de
-  proyecto (consultoría, desarrollo web y mantenimiento).
+  proyecto (consultoría, desarrollo web y mantenimiento). Al generar uno, su
+  importe total actualiza el valor del lead.
 - Importación de contactos desde CSV y exportación de leads, contactos y proyectos.
 - Copias de seguridad de la base de datos.
 - Instalador web que se autodestruye al completar la instalación.
+
+## Flujo de leads por defecto
+
+El embudo se simplifica en cuatro etapas abiertas y dos resultados:
+
+| Estado | Cuándo usarlo |
+| --- | --- |
+| **Nuevo** | Lead recién creado. Todavía no se ha contactado. |
+| **Contactado** | Primer contacto realizado. Se está validando la necesidad y el encaje. |
+| **Cualificado** | Hay necesidad, presupuesto y decisor. Listo para preparar una propuesta. |
+| **Negociación** | Propuesta enviada. Se revisan condiciones, alcance y fecha de cierre. |
+| **Ganado** | Oportunidad cerrada con éxito. |
+| **Perdido** | Oportunidad cerrada sin éxito. Requiere motivo de pérdida. |
+
+«Propuesta» no es una etapa del lead: los presupuestos se gestionan desde la
+ficha del lead y se generan al pasar a **Cualificado** si todavía no existe uno.
+Cada estado tiene una descripción editable en **Configuración → Estados de
+leads**, que también aparece en la guía del embudo de la página de Leads.
 
 ## Requisitos
 

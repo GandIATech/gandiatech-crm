@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS lead_statuses (
     position INT NOT NULL DEFAULT 0,
     is_won TINYINT(1) NOT NULL DEFAULT 0,
     is_lost TINYINT(1) NOT NULL DEFAULT 0,
+    description VARCHAR(255) NOT NULL DEFAULT '',
     created_at VARCHAR(32) NOT NULL DEFAULT '',
     PRIMARY KEY (id),
     UNIQUE KEY uq_lead_statuses_name (name)

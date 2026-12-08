@@ -269,7 +269,9 @@ puede forzar la actualización después de revisar la copia de seguridad.
 - Confirma que `config/` y `data/` no son accesibles desde el navegador
   (`https://tu-dominio/config/config.php` debe dar 403 o 404).
 - Elimina `install/` si el asistente no lo hizo.
-- Revisa `SEGURIDAD.md` y aplica la lista de comprobación.
+- Revisa **Configuración → Estados de leads**: el embudo por defecto tiene seis
+  estados (Nuevo, Contactado, Cualificado, Negociación, Ganado y Perdido) y cada
+  uno incluye una descripción de ayuda que puedes adaptar a tu equipo.
 - Programa copias de seguridad periódicas y prueba una restauración.
 
 Para reportar un problema de seguridad, sigue el canal privado indicado en
