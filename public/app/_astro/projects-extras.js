@@ -210,6 +210,126 @@ async function openTemplateGenerator(projectId, onSaved) {
   });
 }
 
+function projectCommentRow(comment) {
+  const visible = Number(comment.client_visible) === 1;
+  const row = document.createElement("div");
+  row.className = "rounded-xl border border-line bg-white px-3 py-2.5";
+  row.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex min-w-0 items-center gap-2">
+        <p class="truncate text-[12px] font-semibold">${esc(comment.author_name || comment.user_name || "Equipo")}</p>
+        <span class="badge ${visible ? "bg-mint/60 text-[#1C6B45]" : "bg-cream text-muted"}">${visible ? "Visible para el cliente" : "Interno"}</span>
+      </div>
+      <span class="text-[10px] text-muted">${esc(relativeTime(comment.created_at))}</span>
+    </div>
+    <p class="mt-1.5 whitespace-pre-line text-[12px] leading-relaxed text-ink/80">${esc(comment.body)}</p>`;
+  return row;
+}
+
+async function openShareDialog(projectId) {
+  const dialog = openModal({
+    title: "Compartir proyecto",
+    subtitle: "Genera un enlace privado para que el cliente consulte el estado, las fases y los comentarios.",
+    width: "min(94vw, 560px)",
+    body: `
+      <div data-share-loading class="rounded-xl border border-dashed border-line px-4 py-5 text-center text-[12px] text-muted">Cargando enlace…</div>
+      <div data-share-empty class="hidden space-y-3">
+        <div class="rounded-2xl border border-line bg-cream/50 p-4">
+          <p class="text-[12px] font-semibold">Enlace de seguimiento para el cliente</p>
+          <p class="mt-1 text-[11px] leading-relaxed text-muted">El cliente podrá ver el estado del proyecto, las fases completadas y pendientes y los comentarios marcados como visibles. No necesitará iniciar sesión.</p>
+        </div>
+        <button type="button" class="btn btn-primary w-full" data-share-create>Crear enlace de seguimiento</button>
+      </div>
+      <div data-share-active class="hidden space-y-3">
+        <div>
+          <label class="field-label" for="project-share-url">Enlace para el cliente</label>
+          <div class="flex gap-2">
+            <input id="project-share-url" class="input font-mono text-[11px]" readonly data-share-url />
+            <button type="button" class="btn btn-secondary shrink-0" data-share-copy>Copiar</button>
+          </div>
+        </div>
+        <p class="rounded-xl border border-line bg-cream/50 px-3 py-2.5 text-[11px] leading-relaxed text-muted">Cualquier persona con este enlace podrá consultar el proyecto en modo lectura. No incluye presupuesto, horas ni datos internos.</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-share-rotate>Renovar enlace</button>
+          <button type="button" class="btn btn-secondary btn-sm text-red-600" data-share-revoke>Desactivar enlace</button>
+        </div>
+      </div>
+      <p class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-[12px] text-red-700" data-share-error role="alert"></p>`,
+    footer: `<button type="button" class="btn btn-secondary" data-cancel>Cerrar</button>`,
+    onMount: (element) => {
+      element.querySelector("[data-cancel]")?.addEventListener("click", () => element.close());
+      const loading = element.querySelector("[data-share-loading]");
+      const empty = element.querySelector("[data-share-empty]");
+      const active = element.querySelector("[data-share-active]");
+      const urlInput = element.querySelector("[data-share-url]");
+      const errorBox = element.querySelector("[data-share-error]");
+      const createButton = element.querySelector("[data-share-create]");
+
+      const showError = (message) => {
+        if (errorBox) {
+          errorBox.textContent = message;
+          errorBox.classList.remove("hidden");
+        }
+      };
+      const render = (data) => {
+        loading?.classList.add("hidden");
+        errorBox?.classList.add("hidden");
+        empty?.classList.toggle("hidden", Boolean(data.enabled));
+        active?.classList.toggle("hidden", !data.enabled);
+        if (urlInput && data.url) urlInput.value = data.url;
+      };
+      const load = async () => {
+        try {
+          const result = await request(`/projects/${projectId}/share`);
+          render(result.data);
+        } catch (error) {
+          loading?.classList.add("hidden");
+          showError(error.message);
+        }
+      };
+      const create = async (rotate = false) => {
+        if (rotate && !(await confirmDialog({ title: "Renovar enlace", message: "El enlace anterior dejará de funcionar. ¿Quieres generar uno nuevo?", confirmLabel: "Renovar enlace", danger: false }))) return;
+        try {
+          const result = await request(`/projects/${projectId}/share`, {
+            method: "POST",
+            body: { rotate },
+          });
+          render(result.data);
+          toast(rotate ? "Enlace renovado." : "Enlace creado. Ya puedes compartirlo.");
+        } catch (error) {
+          showError(error.message);
+        }
+      };
+      createButton?.addEventListener("click", () => create(false));
+      element.querySelector("[data-share-rotate]")?.addEventListener("click", () => create(true));
+      element.querySelector("[data-share-revoke]")?.addEventListener("click", async () => {
+        if (!(await confirmDialog({ title: "Desactivar enlace", message: "El enlace dejará de funcionar inmediatamente para el cliente.", confirmLabel: "Desactivar" }))) return;
+        try {
+          const result = await request(`/projects/${projectId}/share`, { method: "DELETE" });
+          render(result.data);
+          toast("Enlace desactivado.");
+        } catch (error) {
+          showError(error.message);
+        }
+      });
+      element.querySelector("[data-share-copy]")?.addEventListener("click", async () => {
+        if (!urlInput?.value) return;
+        try {
+          await navigator.clipboard.writeText(urlInput.value);
+        } catch (error) {
+          urlInput.select();
+          document.execCommand("copy");
+        }
+        toast("Enlace copiado.");
+      });
+
+      load();
+    },
+  });
+
+  return dialog;
+}
+
 function enhanceProjectDialog(dialog) {
   const marker = dialog.querySelector("[data-project-id]");
   if (!marker || dialog.dataset.projectExtras) return;
@@ -240,6 +360,27 @@ function enhanceProjectDialog(dialog) {
     <div class="mt-3 space-y-1.5" data-project-task-list>
       <p class="rounded-xl border border-dashed border-line px-3 py-3 text-[12px] text-muted">Cargando tareas…</p>
     </div>`;
+
+  const commentsSection = document.createElement("section");
+  commentsSection.className = "mt-6 rounded-2xl border border-line p-4";
+  commentsSection.innerHTML = `
+    <div>
+      <h3 class="font-display text-base font-bold">Comentarios y seguimiento</h3>
+      <p class="mt-0.5 text-[11px] text-muted">Añade novedades para el equipo o para el cliente. Solo las marcadas como visibles aparecen en el enlace de seguimiento.</p>
+    </div>
+    <div class="mt-3 space-y-2" data-project-comments-list>
+      <p class="rounded-xl border border-dashed border-line px-3 py-3 text-[12px] text-muted">Cargando comentarios…</p>
+    </div>
+    <form class="mt-3 space-y-2" data-project-comment-form>
+      <textarea name="body" class="textarea" rows="2" maxlength="2000" placeholder="Añade una novedad, una decisión o el siguiente hito…" required></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label class="flex items-center gap-2 text-[11px] text-muted">
+          <input type="checkbox" name="client_visible" checked class="h-4 w-4 accent-[#FF5A36]" />
+          Visible para el cliente
+        </label>
+        <button type="submit" class="btn btn-primary btn-sm">Publicar comentario</button>
+      </div>
+    </form>`;
 
   const extras = document.createElement("div");
   extras.className = "mt-6 space-y-4";
@@ -280,14 +421,18 @@ function enhanceProjectDialog(dialog) {
 
   if (tasksBlock) {
     tasksBlock.replaceWith(tasksSection);
-    tasksSection.after(extras);
+    tasksSection.after(commentsSection);
+    commentsSection.after(extras);
   } else {
     body.appendChild(tasksSection);
+    body.appendChild(commentsSection);
     body.appendChild(extras);
   }
 
   const taskList = tasksSection.querySelector("[data-project-task-list]");
   const taskCount = tasksSection.querySelector("[data-project-task-count]");
+  const commentList = commentsSection.querySelector("[data-project-comments-list]");
+  const commentForm = commentsSection.querySelector("[data-project-comment-form]");
   const addTask = () => {
     openTaskForm({
       projectId,
@@ -308,6 +453,42 @@ function enhanceProjectDialog(dialog) {
     footerAdd.replaceWith(replacement);
     replacement.addEventListener("click", addTask);
   }
+
+  const editDetail = dialog.querySelector("[data-edit-detail]");
+  const shareButton = document.createElement("button");
+  shareButton.type = "button";
+  shareButton.className = "btn btn-secondary";
+  shareButton.textContent = "Compartir";
+  shareButton.addEventListener("click", () => openShareDialog(projectId));
+  if (editDetail) {
+    editDetail.before(shareButton);
+  } else {
+    footerAdd?.parentElement?.appendChild(shareButton);
+  }
+
+  commentForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submit = commentForm.querySelector('[type="submit"]');
+    const data = new FormData(commentForm);
+    const body = String(data.get("body") ?? "").trim();
+    if (!body) return;
+    submit.disabled = true;
+    try {
+      await request(`/projects/${projectId}/comments`, {
+        method: "POST",
+        body: { body, client_visible: data.get("client_visible") === "on" },
+      });
+      commentForm.reset();
+      const visible = commentForm.querySelector('[name="client_visible"]');
+      if (visible) visible.checked = true;
+      toast("Comentario publicado.");
+      await refresh();
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      submit.disabled = false;
+    }
+  });
 
   const profitBox = extras.querySelector("[data-profitability]");
   const timeForm = extras.querySelector("[data-time-form]");
@@ -346,6 +527,14 @@ function enhanceProjectDialog(dialog) {
         taskList.innerHTML = '<p class="rounded-xl border border-dashed border-line px-3 py-3 text-[12px] text-muted">Sin tareas asociadas todavía. Añade una o genera las de una plantilla.</p>';
       } else {
         projectTasks.forEach((task) => taskList.appendChild(projectTaskRow(task, refresh)));
+      }
+
+      const comments = data.data.comments ?? [];
+      commentList.innerHTML = "";
+      if (comments.length === 0) {
+        commentList.innerHTML = '<p class="rounded-xl border border-dashed border-line px-3 py-3 text-[12px] text-muted">Todavía no hay comentarios. Añade el primero para iniciar el seguimiento.</p>';
+      } else {
+        comments.forEach((comment) => commentList.appendChild(projectCommentRow(comment)));
       }
 
       renderProfitability(profitBox, time);

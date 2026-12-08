@@ -49,6 +49,12 @@ try {
         handle_auth_login();
     }
 
+    // Portal de cliente: solo lectura y sin sesión. El token es la credencial.
+    if ($resource === 'share' && $method === 'GET') {
+        require BASE_PATH . '/src/api/share.php';
+        handle_public_project_share((string) ($segments[1] ?? ''));
+    }
+
     $user = Auth::requireUser();
 
     if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {

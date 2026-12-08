@@ -47,7 +47,7 @@ function handle_projects(string $method, ?int $id, ?string $action, array $user)
         json_response(array_map('project_with_progress', $stmt->fetchAll()), 200, pagination_meta($total, $page, $perPage));
     }
 
-    if ($id !== null && $method === 'GET') {
+    if ($id !== null && $method === 'GET' && $action === null) {
         $project = project_full($id, $user);
         $tasksStmt = $pdo->prepare(
             "SELECT t.*, u.name AS assigned_name, u.avatar_color AS assigned_color
@@ -56,14 +56,83 @@ function handle_projects(string $method, ?int $id, ?string $action, array $user)
              ORDER BY CASE WHEN t.status = 'completada' THEN 1 ELSE 0 END, t.due_date IS NULL, t.due_date"
         );
         $tasksStmt->execute([$id]);
+        $commentsStmt = $pdo->prepare(
+            "SELECT pc.*, u.avatar_color
+             FROM project_comments pc LEFT JOIN users u ON u.id = pc.user_id
+             WHERE pc.project_id = ? ORDER BY pc.created_at DESC, pc.id DESC"
+        );
+        $commentsStmt->execute([$id]);
         json_response([
             'project' => $project,
             'tasks' => $tasksStmt->fetchAll(),
+            'comments' => $commentsStmt->fetchAll(),
             'activities' => activity_for('project', $id, 50),
             'attachments' => attachments_for('project', $id),
             'time' => project_time_summary($project),
             'time_entries' => time_entries_for_project($id),
         ]);
+    }
+
+    if ($id !== null && $action === 'share' && in_array($method, ['GET', 'POST', 'DELETE'], true)) {
+        $project = project_full($id, $user);
+
+        if ($method === 'GET') {
+            json_response(project_share_payload($project));
+        }
+
+        if ($method === 'DELETE') {
+            $pdo->prepare('UPDATE projects SET share_token = NULL, share_created_at = NULL WHERE id = ?')
+                ->execute([$id]);
+            log_activity('project', $id, 'enlace_revocado', 'ha desactivado el enlace público del proyecto «' . $project['name'] . '»');
+            json_response(project_share_payload(array_merge($project, ['share_token' => null, 'share_created_at' => null])));
+        }
+
+        $input = json_input();
+        $rotate = !empty($input['rotate']);
+        $token = (string) ($project['share_token'] ?? '');
+        if ($rotate || $token === '') {
+            $token = project_share_new_token($pdo);
+            $pdo->prepare('UPDATE projects SET share_token = ?, share_created_at = ? WHERE id = ?')
+                ->execute([$token, now_utc(), $id]);
+            log_activity(
+                'project',
+                $id,
+                $rotate ? 'enlace_renovado' : 'enlace_compartido',
+                ($rotate ? 'ha renovado' : 'ha creado') . ' el enlace público del proyecto «' . $project['name'] . '»'
+            );
+        }
+
+        json_response(project_share_payload(array_merge($project, [
+            'share_token' => $token,
+            'share_created_at' => $project['share_created_at'] ?? now_utc(),
+        ])));
+    }
+
+    if ($id !== null && $method === 'POST' && $action === 'comments') {
+        $project = project_full($id, $user);
+        $input = json_input();
+        $body = clean_string($input['body'] ?? '', 2000);
+        if ($body === '') {
+            throw new HttpError('Revisa los campos marcados.', 422, ['body' => 'Escribe un comentario.']);
+        }
+        $clientVisible = !empty($input['client_visible']) ? 1 : 0;
+        $authorName = clean_string($user['name'] ?? 'Equipo', 190) ?: 'Equipo';
+        $createdAt = now_utc();
+        $pdo->prepare(
+            'INSERT INTO project_comments (project_id, user_id, author_name, body, client_visible, created_at)
+             VALUES (?, ?, ?, ?, ?, ?)'
+        )->execute([$id, (int) $user['id'], $authorName, $body, $clientVisible, $createdAt]);
+        $commentId = (int) $pdo->lastInsertId();
+        log_activity('project', $id, 'comentario_creado', 'ha añadido un comentario al proyecto «' . $project['name'] . '»');
+        json_response([
+            'id' => $commentId,
+            'project_id' => $id,
+            'user_id' => (int) $user['id'],
+            'author_name' => $authorName,
+            'body' => $body,
+            'client_visible' => $clientVisible,
+            'created_at' => $createdAt,
+        ], 201);
     }
 
     if ($id !== null && $method === 'POST' && $action === 'tasks-from-template') {
@@ -238,6 +307,41 @@ function handle_projects(string $method, ?int $id, ?string $action, array $user)
     }
 
     throw new HttpError('Método no permitido.', 405);
+}
+
+function project_share_new_token(PDO $pdo): string
+{
+    do {
+        $token = bin2hex(random_bytes(24));
+        $stmt = $pdo->prepare('SELECT COUNT(*) FROM projects WHERE share_token = ?');
+        $stmt->execute([$token]);
+    } while ((int) $stmt->fetchColumn() > 0);
+
+    return $token;
+}
+
+function project_share_payload(array $project): array
+{
+    $token = (string) ($project['share_token'] ?? '');
+    $shareUrl = '';
+    if ($token !== '') {
+        $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        if (PHP_SAPI !== 'cli' && $host !== '' && preg_match('/^[a-zA-Z0-9.\-:\[\]]{1,253}$/', $host) === 1) {
+            $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+            $shareUrl = ($https ? 'https' : 'http') . '://' . $host;
+        } else {
+            $shareUrl = base_url();
+        }
+        $shareUrl .= crm_url('/app/share/?token=' . rawurlencode($token));
+    }
+
+    return [
+        'enabled' => $token !== '',
+        'token' => $token,
+        'url' => $shareUrl,
+        'created_at' => $project['share_created_at'] ?? null,
+    ];
 }
 
 function project_dates(array $input): array

@@ -19,6 +19,8 @@ Node.js y sin servicios externos obligatorios.
 - Plantillas de tareas que se aplican al crear un proyecto o desde su ficha.
 - Tareas de proyecto editables y cerrables desde la ficha del proyecto; el menú
   Tareas queda para tareas sueltas o vinculadas a leads.
+- Portal de cliente con enlace privado tokenizado para consultar el estado, las
+  fases y los comentarios públicos de un proyecto sin iniciar sesión.
 - Papelera con restauración y eliminación definitiva.
 - Adjuntos en leads, proyectos y tareas.
 - Roles de administrador, director y comercial, con visibilidad por propietario.

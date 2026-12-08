@@ -96,11 +96,14 @@ CREATE TABLE IF NOT EXISTS projects (
     progress INT NOT NULL DEFAULT 0,
     owner_id INT UNSIGNED NULL,
     description TEXT NULL,
+    share_token VARCHAR(64) NULL,
+    share_created_at VARCHAR(32) NULL,
     deleted_at VARCHAR(32) NULL,
     created_at VARCHAR(32) NOT NULL DEFAULT '',
     updated_at VARCHAR(32) NOT NULL DEFAULT '',
     PRIMARY KEY (id),
     KEY idx_projects_status (status),
+    KEY idx_projects_share_token (share_token),
     KEY idx_projects_deleted (deleted_at),
     CONSTRAINT fk_projects_contact FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL,
     CONSTRAINT fk_projects_lead FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE SET NULL,
@@ -160,6 +163,20 @@ CREATE TABLE IF NOT EXISTS activities (
     PRIMARY KEY (id),
     KEY idx_activities_created (created_at),
     CONSTRAINT fk_activities_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS project_comments (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    project_id INT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED NULL,
+    author_name VARCHAR(190) NOT NULL DEFAULT '',
+    body TEXT NOT NULL,
+    client_visible TINYINT(1) NOT NULL DEFAULT 1,
+    created_at VARCHAR(32) NOT NULL DEFAULT '',
+    PRIMARY KEY (id),
+    KEY idx_project_comments_project (project_id, created_at),
+    CONSTRAINT fk_project_comments_project FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+    CONSTRAINT fk_project_comments_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS time_entries (

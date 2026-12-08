@@ -143,6 +143,7 @@ final class Database
         $pdo = self::pdo();
         self::migrateLegacyColumns($pdo);
         self::ensureQuoteTables($pdo);
+        self::ensureProjectShareTables($pdo);
         self::applyVersionedMigrations($pdo);
     }
 
@@ -162,7 +163,7 @@ final class Database
             'contacts' => ['deleted_at' => 'VARCHAR(32) NULL'],
             'lead_statuses' => ['description' => "VARCHAR(255) NOT NULL DEFAULT ''"],
             'leads' => ['lost_reason' => 'TEXT NULL', 'deleted_at' => 'VARCHAR(32) NULL'],
-            'projects' => ['budgeted_hours' => 'DOUBLE NOT NULL DEFAULT 0', 'hourly_rate' => 'DOUBLE NOT NULL DEFAULT 0', 'deleted_at' => 'VARCHAR(32) NULL'],
+            'projects' => ['budgeted_hours' => 'DOUBLE NOT NULL DEFAULT 0', 'hourly_rate' => 'DOUBLE NOT NULL DEFAULT 0', 'share_token' => 'VARCHAR(64) NULL', 'share_created_at' => 'VARCHAR(32) NULL', 'deleted_at' => 'VARCHAR(32) NULL'],
             'tasks' => ['deleted_at' => 'VARCHAR(32) NULL'],
             'activities' => ['interaction_type' => 'VARCHAR(40) NULL', 'activity_date' => 'VARCHAR(20) NULL'],
         ];
@@ -279,6 +280,50 @@ final class Database
 
         try {
             $pdo->exec('CREATE INDEX idx_quotes_lead ON quotes(lead_id)');
+        } catch (Throwable $e) {
+            // El índice ya existe.
+        }
+    }
+
+    /**
+     * Crea la tabla de comentarios del proyecto en instalaciones que ya
+     * existían antes de incorporar el portal de cliente.
+     */
+    private static function ensureProjectShareTables(PDO $pdo): void
+    {
+        $idColumn = self::$driver === 'mysql' ? 'INT UNSIGNED NOT NULL AUTO_INCREMENT' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+        $text = self::$driver === 'mysql' ? 'VARCHAR(190)' : 'TEXT';
+        $body = self::$driver === 'mysql' ? 'TEXT' : 'TEXT';
+        $date = self::$driver === 'mysql' ? 'VARCHAR(32)' : 'TEXT';
+        $engine = self::$driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
+        $primary = self::$driver === 'mysql' ? 'PRIMARY KEY (id), ' : '';
+        $fkProject = self::$driver === 'mysql'
+            ? 'CONSTRAINT fk_project_comments_project FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE'
+            : 'FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE';
+        $fkUser = self::$driver === 'mysql'
+            ? 'CONSTRAINT fk_project_comments_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL'
+            : 'FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL';
+
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS project_comments ('
+            . 'id ' . $idColumn . ', '
+            . 'project_id INTEGER NOT NULL, '
+            . 'user_id INTEGER NULL, '
+            . 'author_name ' . $text . " NOT NULL DEFAULT '', "
+            . 'body ' . $body . ' NOT NULL, '
+            . 'client_visible INTEGER NOT NULL DEFAULT 1, '
+            . 'created_at ' . $date . " NOT NULL DEFAULT '', "
+            . $primary . $fkProject . ', ' . $fkUser . ')'
+            . $engine
+        );
+
+        try {
+            $pdo->exec('CREATE INDEX idx_project_comments_project ON project_comments(project_id, created_at)');
+        } catch (Throwable $e) {
+            // El índice ya existe.
+        }
+        try {
+            $pdo->exec('CREATE INDEX idx_projects_share_token ON projects(share_token)');
         } catch (Throwable $e) {
             // El índice ya existe.
         }

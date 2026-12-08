@@ -39,6 +39,11 @@ y el versionado sigue [SemVer](https://semver.org/lang/es/).
 - Edición, cierre y reapertura de tareas desde la ficha del proyecto, además de
   la creación manual y la generación de tareas desde una plantilla sobre un
   proyecto ya existente.
+- Portal de cliente para seguir el proyecto mediante un enlace privado con token
+  de 48 caracteres. Muestra estado, avance, fases completadas y pendientes,
+  fechas y comentarios visibles para el cliente, sin requerir sesión.
+- Comentarios internos o visibles para el cliente en la ficha del proyecto, con
+  opción de crear, renovar y desactivar el enlace de seguimiento.
 
 ## [1.5.1] - 2026-12-02
 
